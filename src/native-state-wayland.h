@@ -28,6 +28,7 @@
 #include <wayland-egl.h>
 #include <wayland-cursor.h>
 #include "xdg-shell-client-protocol.h"
+#include "idle-inhibit-client-protocol.h"
 
 #include "native-state.h"
 
@@ -156,6 +157,7 @@ private:
         wl_pointer *pointer;
         wl_keyboard *keyboard;
         struct xdg_wm_base *xdg_wm_base;
+        struct zwp_idle_inhibit_manager_v1 *idle_inhibit_manager;
         OutputsVector outputs;
     } *display_;
 
@@ -166,6 +168,7 @@ private:
         struct wl_egl_window *native;
         struct xdg_surface *xdg_surface;
         struct xdg_toplevel *xdg_toplevel;
+        struct zwp_idle_inhibitor_v1 *idle_inhibitor;
     } *window_;
 
     static volatile bool should_quit_;
