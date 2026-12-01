@@ -82,6 +82,8 @@ NativeStateWayland::NativeStateWayland() : cursor_(0), display_(0), window_(0)
 NativeStateWayland::~NativeStateWayland()
 {
     if (window_) {
+        if (window_->idle_inhibitor)
+            zwp_idle_inhibitor_v1_destroy(window_->idle_inhibitor);
         if (window_->xdg_toplevel)
             xdg_toplevel_destroy(window_->xdg_toplevel);
         if (window_->xdg_surface)
@@ -105,6 +107,9 @@ NativeStateWayland::~NativeStateWayland()
     if (display_) {
         if (display_->xdg_wm_base)
             xdg_wm_base_destroy(display_->xdg_wm_base);
+
+        if (display_->idle_inhibit_manager)
+            zwp_idle_inhibit_manager_v1_destroy(display_->idle_inhibit_manager);
 
         for (OutputsVector::iterator it = display_->outputs.begin();
              it != display_->outputs.end(); ++it) {
@@ -149,6 +154,11 @@ NativeStateWayland::registry_handle_global(void *data, struct wl_registry *regis
                     wl_registry_bind(registry,
                                      id, &xdg_wm_base_interface, std::min(version, 2U)));
         xdg_wm_base_add_listener(that->display_->xdg_wm_base, &xdg_wm_base_listener_, that);
+    } else if (strcmp(interface, "zwp_idle_inhibit_manager_v1") == 0) {
+        that->display_->idle_inhibit_manager =
+                static_cast<struct zwp_idle_inhibit_manager_v1 *>(
+                    wl_registry_bind(registry,
+                                     id, &zwp_idle_inhibit_manager_v1_interface, 1));
     } else if (strcmp(interface, "wl_output") == 0) {
         struct my_output *my_output = new struct my_output();
         memset(my_output, 0, sizeof(*my_output));
@@ -364,6 +374,15 @@ NativeStateWayland::create_window(WindowProperties const& properties)
     xdg_toplevel_set_title(window_->xdg_toplevel, "glmark2");
     if (window_->properties.fullscreen && output)
         xdg_toplevel_set_fullscreen(window_->xdg_toplevel, output->output);
+
+    /* Inhibit idle behavior (screen blanking, locking, DPMS) while the
+     * benchmark is running */
+    if (display_->idle_inhibit_manager) {
+        window_->idle_inhibitor =
+            zwp_idle_inhibit_manager_v1_create_inhibitor(
+                display_->idle_inhibit_manager, window_->surface);
+    }
+
     wl_surface_commit(window_->surface);
     window_->waiting_for_configure = true;
 
